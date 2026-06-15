@@ -1,0 +1,215 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+{% block content %}
+<section class="checkout-page">
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Checkout</p>
+      <h2>Ringkasan Pesanan</h2>
+      <p class="text-muted">Periksa kembali pesanan Anda, lalu lanjutkan ke halaman pembayaran Midtrans.</p>
+    </div>
+  </div>
+
+  <div class="checkout-grid">
+    <div class="order-summary-card">
+      <div class="summary-header">
+        <p class="eyebrow">Ringkasan Pesanan</p>
+        <h3>{{ cart_items|length }} Produk</h3>
+      </div>
+      {% if stock_warnings %}
+        <div class="notification error">
+          <p>Ada beberapa produk dengan stok tidak mencukupi:</p>
+          <ul>
+            {% for warning in stock_warnings %}
+              <li>{{ warning.message }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+      <div class="summary-items">
+        {% for item in cart_items %}
+          <article class="order-item">
+            <div class="item-thumb">
+              {% if item.product.image %}
+                <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
+              {% elif item.product.image_url %}
+                {% if item.product.image_url|slice:":7" == "http://" or item.product.image_url|slice:":8" == "https://" or item.product.image_url|slice:":1" == "/" %}
+                  <img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">
+                {% else %}
+                  <img src="{% static item.product.image_url %}" alt="{{ item.product.name }}">
+                {% endif %}
+              {% endif %}
+            </div>
+            <div class="item-meta">
+              <strong>{{ item.product.name }}</strong>
+              <span>{{ item.quantity }} x Rp {{ item.product.price|floatformat:0|intcomma }}</span>
+            </div>
+            <div class="item-total">Rp {{ item.total_price|floatformat:0|intcomma }}</div>
+          </article>
+        {% endfor %}
+      </div>
+
+      <div class="summary-totals">
+        <div class="summary-line">
+          <span>Subtotal</span>
+          <span>Rp {{ cart_total|intcomma }}</span>
+        </div>
+        <div class="summary-line">
+          <span>Biaya Kirim</span>
+          <span>Rp {{ shipping_cost|intcomma }}</span>
+        </div>
+        {% if unique_code is not None %}
+          <div class="summary-line">
+            <span>Kode Unik</span>
+            <span>{{ unique_code|default:"000" }}</span>
+          </div>
+          <div class="summary-line total">
+            <span>Total dengan Kode Unik</span>
+            <span>Rp {{ estimated_total_with_code|intcomma }}</span>
+          </div>
+        {% else %}
+          <div class="summary-line total">
+            <span>Total</span>
+            <span>Rp {{ order_total|intcomma }}</span>
+          </div>
+        {% endif %}
+      </div>
+
+      <div class="checkout-address-section">
+        <div class="summary-header">
+          <p class="eyebrow">Alamat Pengiriman</p>
+          <h3>Perbarui alamat sebelum bayar</h3>
+        </div>
+        <form method="post" class="checkout-form">
+          {% csrf_token %}
+          {% if form_saved %}
+            <p class="success-message">Alamat berhasil disimpan. Ongkir sudah diperbarui.</p>
+          {% endif %}
+          <div>
+            {{ form.phone_number.label_tag }}
+            {{ form.phone_number }}
+          </div>
+          <div>
+            {{ form.address_line.label_tag }}
+            {{ form.address_line }}
+          </div>
+          <div>
+            {{ form.province.label_tag }}
+            {{ form.province }}
+          </div>
+          <div>
+            {{ form.regency.label_tag }}
+            {{ form.regency }}
+          </div>
+          <div>
+            {{ form.postal_code.label_tag }}
+            {{ form.postal_code }}
+          </div>
+          <button type="submit" class="primary-button">Simpan Alamat</button>
+        </form>
+      </div>
+
+      <div class="payment-method-section">
+        <div class="summary-header">
+          <p class="eyebrow">Metode Pembayaran</p>
+          <h3>Pilih metode pembayaran</h3>
+        </div>
+        <form method="post" action="{% url 'store:payment' %}" class="payment-method-form">
+          {% csrf_token %}
+          <div class="payment-method-grid">
+            <label class="payment-option">
+              <input type="radio" name="payment_method" value="qris" checked>
+              <div class="payment-option-meta">
+                <span class="payment-option-title">QRIS</span>
+                <span class="payment-option-desc">Pembayaran cepat lewat QR code.</span>
+              </div>
+            </label>
+            <label class="payment-option">
+              <input type="radio" name="payment_method" value="va">
+              <div class="payment-option-meta">
+                <span class="payment-option-title">Virtual Account</span>
+                <span class="payment-option-desc">Transfer langsung ke nomor VA khusus.</span>
+              </div>
+            </label>
+            <label class="payment-option">
+              <input type="radio" name="payment_method" value="bank_transfer">
+              <div class="payment-option-meta">
+                <span class="payment-option-title">Transfer Bank</span>
+                <span class="payment-option-desc">Transfer manual via bank pilihan Anda.</span>
+              </div>
+            </label>
+          </div>
+          <button type="submit" class="primary-button">Lanjutkan ke Pembayaran</button>
+        </form>
+      </div>
+
+      <p class="summary-note">Pilih metode pembayaran terlebih dahulu sebelum lanjut ke konfirmasi.</p>
+      {% if stock_warnings %}
+        <a class="secondary-button" href="{% url 'store:cart' %}">Perbarui Keranjang</a>
+      {% endif %}
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const provinceSelect = document.getElementById('id_province');
+      const regencySelect = document.getElementById('id_regency');
+      if (!provinceSelect || !regencySelect) return;
+
+      let regencyMap = {};
+
+      function setRegencyOptions(values) {
+        const currentValue = regencySelect.value;
+        regencySelect.innerHTML = '';
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = 'Pilih Kabupaten/Kota';
+        regencySelect.appendChild(defaultOption);
+
+        values.forEach(function (regency) {
+          const option = document.createElement('option');
+          option.value = regency;
+          option.textContent = regency;
+          if (regency === currentValue) {
+            option.selected = true;
+          }
+          regencySelect.appendChild(option);
+        });
+      }
+
+      function updateRegencies() {
+        const selectedProvince = provinceSelect.value;
+        if (selectedProvince && regencyMap[selectedProvince]) {
+          setRegencyOptions(regencyMap[selectedProvince]);
+        } else {
+          setRegencyOptions([]);
+        }
+      }
+
+      fetch('/static/data/indonesia_regions.json')
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('Gagal memuat data wilayah');
+          }
+          return response.json();
+        })
+        .then(function (data) {
+          Object.values(data).forEach(function (provinceGroup) {
+            Object.entries(provinceGroup).forEach(function (entry) {
+              var provinceName = entry[0];
+              var regencies = entry[1];
+              regencyMap[provinceName] = regencies;
+            });
+          });
+          updateRegencies();
+        })
+        .catch(function (error) {
+          console.error(error);
+        });
+
+      provinceSelect.addEventListener('change', updateRegencies);
+    });
+  </script>
+</section>
+{% endblock %}

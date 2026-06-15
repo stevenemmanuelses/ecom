@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block content %}
+<section class="product-detail-card">
+  {% if product.has_image %}
+    <div class="detail-thumb">
+      {% if product.image %}
+        <img src="{{ product.image.url }}" alt="{{ product.name }}">
+      {% elif product.image_url %}
+        {% if product.image_url|slice:":7" == "http://" or product.image_url|slice:":8" == "https://" or product.image_url|slice:":1" == "/" %}
+          <img src="{{ product.image_url }}" alt="{{ product.name }}">
+        {% else %}
+          <img src="{% static product.image_url %}" alt="{{ product.name }}">
+        {% endif %}
+      {% endif %}
+    </div>
+  {% endif %}
+  <div class="detail-meta">
+    <p class="eyebrow">Detail Produk</p>
+    <h2>{{ product.name }}</h2>
+    <p class="product-description">{{ product.description }}</p>
+    <div class="detail-pricing">
+      <span class="price">{{ product.price_idr }}</span>
+      <span class="stock">Stok: {{ product.stock }}</span>
+    </div>
+    <div class="button-row">
+      <a class="action-button" href="{% url 'store:add_to_cart' product.slug %}">Tambah ke Keranjang</a>
+      <a class="action-button secondary" href="{% url 'store:dashboard' %}">Kembali ke Dashboard</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

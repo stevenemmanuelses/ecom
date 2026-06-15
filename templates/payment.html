@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+{% load static %}
+{% load humanize %}
+{% block content %}
+<section class="payment-page">
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Pembayaran</p>
+      <h2>Bayar dengan {{ payment_method }}</h2>
+      <p class="text-muted">Selesaikan pembayaran Anda melalui metode yang telah Anda pilih.</p>
+    </div>
+  </div>
+
+  <div class="checkout-grid">
+    <div class="payment-card">
+      <div class="summary-header">
+        <p class="eyebrow">Detail Pembayaran</p>
+        <h3>{{ payment_method }}</h3>
+      </div>
+      {% if stock_warnings %}
+        <div class="notification error">
+          <p>Beberapa produk di keranjang Anda memiliki jumlah melebihi stok:</p>
+          <ul>
+            {% for warning in stock_warnings %}
+              <li>{{ warning.message }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endif %}
+      <div class="payment-method-panel">
+        <div class="method-icon">{{ payment_method_key|upper }}</div>
+        <div>
+          <p class="payment-title">{{ payment_info.headline }}</p>
+          <p class="payment-subtitle">{{ payment_info.description }}</p>
+        </div>
+      </div>
+      {% if payment_method_key == 'qris' %}
+        <div class="qris-dummy-card">
+          <div class="qris-dummy-label">QRIS</div>
+          <img class="qris-dummy-code" src="{% static 'img/qris.png' %}" alt="QRIS Dummy" />
+          <p class="qris-dummy-text">Scan kode QR dummy ini dengan aplikasi pembayaran Anda untuk menyelesaikan transaksi.</p>
+        </div>
+      {% endif %}
+      <div class="payment-info-grid">
+        <div>
+          <span>ID Invoice</span>
+          <strong>{{ midtrans_code }}</strong>
+        </div>
+        <div>
+          <span>Metode</span>
+          <strong>{{ payment_method }}</strong>
+        </div>
+        <div>
+          <span>Subtotal</span>
+          <strong>Rp {{ cart_total|intcomma }}</strong>
+        </div>
+        <div>
+          <span>Biaya Kirim</span>
+          <strong>Rp {{ shipping_cost|intcomma }}</strong>
+        </div>
+        <div>
+          <span>Total Tagihan</span>
+          <strong>Rp {{ billing_total|intcomma }}</strong>
+        </div>
+        <div>
+          <span>Kode Unik</span>
+          <strong>{{ unique_code }}</strong>
+        </div>
+      </div>
+      <div class="payment-detail-box">
+        <div class="detail-row">
+          <span>{{ payment_info.detail_label }}</span>
+          <strong>{{ payment_info.detail_value }}</strong>
+        </div>
+        <p class="payment-note">{{ payment_info.note }}</p>
+      </div>
+      <p class="summary-note">Silakan klik "Bayar Sekarang" untuk menyelesaikan pembayaran. Ini adalah simulasi pembayaran.</p>
+      <form method="post" class="checkout-form" action="{% url 'store:payment' %}">
+        {% csrf_token %}
+        <input type="hidden" name="confirm_payment" value="1">
+        <input type="hidden" name="payment_method" value="{{ payment_method_key|default:'qris' }}">
+        <button type="submit" class="primary-button" {% if stock_issue %}disabled style="opacity:0.6; cursor:not-allowed;"{% endif %}>Bayar Sekarang</button>
+      </form>
+    </div>
+
+    <div class="order-summary-card">
+      <div class="summary-header">
+        <p class="eyebrow">Ringkasan Pesanan</p>
+        <h3>{{ cart_items|length }} Produk</h3>
+      </div>
+      <div class="summary-items">
+        {% for item in cart_items %}
+          <article class="order-item">
+            <div class="item-thumb">
+              {% if item.product.image %}
+                <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}">
+              {% elif item.product.image_url %}
+                {% if item.product.image_url|slice:":7" == "http://" or item.product.image_url|slice:":8" == "https://" or item.product.image_url|slice:":1" == "/" %}
+                  <img src="{{ item.product.image_url }}" alt="{{ item.product.name }}">
+                {% else %}
+                  <img src="{% static item.product.image_url %}" alt="{{ item.product.name }}">
+                {% endif %}
+              {% endif %}
+            </div>
+            <div class="item-meta">
+              <strong>{{ item.product.name }}</strong>
+              <span>{{ item.quantity }} x Rp {{ item.product.price|floatformat:0|intcomma }}</span>
+            </div>
+            <div class="item-total">Rp {{ item.total_price|floatformat:0|intcomma }}</div>
+          </article>
+        {% endfor %}
+      </div>
+      <div class="summary-totals">
+        <div class="summary-line">
+          <span>Subtotal</span>
+          <span>Rp {{ cart_total|intcomma }}</span>
+        </div>
+        <div class="summary-line total">
+          <span>Total Tagihan</span>
+          <span>Rp {{ cart_total|intcomma }}</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

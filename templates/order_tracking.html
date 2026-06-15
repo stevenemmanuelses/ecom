@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% load humanize %}
+{% block content %}
+<section class="order-tracking-page">
+  <div class="page-header">
+    <div>
+      <p class="eyebrow">Lacak Pesanan</p>
+      <h2>Order #{{ order.id }}</h2>
+      <p>Tracking code: <strong>{{ order.tracking_code }}</strong></p>
+    </div>
+  </div>
+
+  <div class="tracking-card">
+    <div class="tracking-summary">
+      <div class="tracking-detail">
+        <span>Status saat ini</span>
+        <strong>{{ order.get_status_display }}</strong>
+      </div>
+      <div class="tracking-detail">
+        <span>Tanggal pesanan</span>
+        <strong>{{ order.created_at|date:'d M Y H:i' }}</strong>
+      </div>
+      <div class="tracking-detail">
+        <span>Biaya kirim</span>
+        <strong>Rp {{ order.shipping_cost|intcomma }}</strong>
+      </div>
+    </div>
+
+    <div class="tracking-steps">
+      {% for step in order.get_status_steps %}
+        <div class="tracking-step {% if step.active %}active{% endif %}">
+          <span class="step-index">{{ forloop.counter }}</span>
+          <div>
+            <strong>{{ step.label }}</strong>
+            {% if step.active %}
+              <p>Status telah mencapai tahap ini.</p>
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+
+    <div class="tracking-actions">
+      <a class="primary-button" href="{% url 'store:account' %}">Kembali ke Akun Saya</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
