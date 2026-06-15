@@ -1,11 +1,15 @@
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'replace-this-with-a-secure-key'
-DEBUG = True
-ALLOWED_HOSTS = []
+# Load environment variables from .env file
+load_dotenv(BASE_DIR / '.env')
+
+SECRET_KEY = os.getenv('SECRET_KEY', 'replace-this-with-a-secure-key')
+DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
+ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', '*').split(',')
 LOGIN_URL = '/login/'
 
 INSTALLED_APPS = [
@@ -21,6 +25,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -64,6 +69,15 @@ if DATABASE_ENGINE == 'django.db.backends.mysql':
             'PORT': os.getenv('DB_PORT', '3306'),
         }
     }
+    
+    # Configure SSL mode if specified (required for Aiven MySQL)
+    db_ssl_mode = os.getenv('DB_SSL_MODE')
+    if db_ssl_mode:
+        DATABASES['default']['OPTIONS'] = {
+            'ssl': {
+                'ssl_mode': db_ssl_mode
+            }
+        }
 else:
     DATABASES = {
         'default': {
@@ -81,6 +95,10 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# Static files storage for WhiteNoise (with compression and caching)
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
